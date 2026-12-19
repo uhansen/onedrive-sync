@@ -41,6 +41,9 @@ and is never shown in QML.
 - Searched folders provide separate actions to open a terminal, open the file
   explorer, copy the whole folder, or copy only its contents; destination
   selection uses the native desktop folder picker and never overwrites files
+- Folder actions use the desktop's configured file manager. File reveal asks
+  the standard FileManager1 service to select the item and explicitly falls
+  back to opening its containing folder when selection is unavailable.
 - The Browse folders header provides those same actions for the OneDrive root
 - Browse folders is keyboard-operable: Up/Down moves between root and result
   rows, Left/Right selects inline actions, Enter runs the selected action, and

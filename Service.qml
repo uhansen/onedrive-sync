@@ -122,6 +122,7 @@ Item {
   readonly property string helperPathProfiles: decodeURIComponent(String(Qt.resolvedUrl("profiles_davfs.py")).replace(/^file:\/\//, ""))
   readonly property string helperPathPickFolder: decodeURIComponent(String(Qt.resolvedUrl("pick_folder.py")).replace(/^file:\/\//, ""))
   readonly property string helperPathCopy: decodeURIComponent(String(Qt.resolvedUrl("copy_entry.py")).replace(/^file:\/\//, ""))
+  readonly property string helperPathFileManager: decodeURIComponent(String(Qt.resolvedUrl("open_file_manager.py")).replace(/^file:\/\//, ""))
 
   property string _statusOutput: ""
   property string _statusError: ""
@@ -612,9 +613,7 @@ Item {
   function openFolderAt(path) {
     var abs = localPathFor(path)
     if (!abs) return
-    Quickshell.execDetached(["uwsm-app", "--", "xdg-open", abs])
-    actionStatus = "Opened folder"
-    actionStatusTimer.restart()
+    launchFileManager("folder", abs)
   }
 
   function localPathFor(relPath) {
@@ -688,7 +687,7 @@ Item {
 
   function openFolder() {
     if (mountPointExpanded === "") return
-    Quickshell.execDetached(["uwsm-app", "--", "xdg-open", mountPointExpanded])
+    launchFileManager("folder", mountPointExpanded)
   }
 
   function openFile(file) {
@@ -696,13 +695,17 @@ Item {
       openFolder()
       return
     }
-    Quickshell.execDetached(["uwsm-app", "--", "nautilus", "--select", fileUri(String(file.path))])
+    launchFileManager("reveal", String(file.path))
   }
 
-  function fileUri(path) {
-    var parts = String(path || "").split("/")
-    for (var i = 0; i < parts.length; i++) parts[i] = encodeURIComponent(parts[i])
-    return "file://" + parts.join("/")
+  function launchFileManager(action, path) {
+    if (fileManagerProcess.running) {
+      actionStatus = "A file-manager action is already running"
+      actionStatusTimer.restart()
+      return
+    }
+    fileManagerProcess.command = ["python3", helperPathFileManager, action, path]
+    fileManagerProcess.running = true
   }
 
   function openAuthUrlFrom(text) {
@@ -961,6 +964,22 @@ Item {
     onExited: function(exitCode) {
       root.actionStatus = exitCode === 0 ? "Local copy finished; existing files were left untouched"
         : root.elideStatus(copyStderr.text || "Local copy failed")
+      actionStatusTimer.restart()
+    }
+  }
+
+  Process {
+    id: fileManagerProcess
+    running: false
+    command: []
+    stdout: StdioCollector { id: fileManagerStdout; waitForEnd: true }
+    stderr: StdioCollector { id: fileManagerStderr; waitForEnd: true }
+    onExited: function(exitCode) {
+      var stdout = String(fileManagerStdout.text || "").trim()
+      var stderr = String(fileManagerStderr.text || "").trim()
+      root.actionStatus = exitCode === 0 ? (stdout || "Opened file manager")
+        : root.elideStatus(stderr || stdout || "Could not open file manager")
+      root.lastError = exitCode === 0 ? "" : root.actionStatus
       actionStatusTimer.restart()
     }
   }
